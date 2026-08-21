@@ -1,26 +1,18 @@
-const canvas = document.querySelector("#satinCanvas");
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-if (canvas && !reduceMotion.matches) {
-  const start = () => {
-    const gl = canvas.getContext("webgl", { alpha:false, antialias:false, powerPreference:"low-power" });
-    if (!gl) return;
-    const compile = (type, source) => { const shader=gl.createShader(type); gl.shaderSource(shader,source); gl.compileShader(shader); return shader; };
-    const vertex = compile(gl.VERTEX_SHADER, `attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`);
-    const fragment = compile(gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 uv;uniform float t;uniform vec2 r;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
-      float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+7.1;a*=.5;}return v;}
-      float cloth(vec2 q){float n=fbm(q*1.45+vec2(t*.018,-t*.012));float folds=sin(q.x*3.5+n*3.2+t*.045)*.48+sin(q.x*7.2-q.y*1.35+n*2.1-t*.03)*.22;return folds+n*.42;}
-      void main(){vec2 q=(uv-.5)*vec2(r.x/r.y,1.);float h=cloth(q);float hx=cloth(q+vec2(.006,0.))-h;float hy=cloth(q+vec2(0.,.006))-h;vec3 normal=normalize(vec3(-hx*22.,-hy*22.,1.));vec3 light=normalize(vec3(-.42,.55,.72));float diffuse=max(dot(normal,light),0.);float spec=pow(max(dot(reflect(-light,normal),vec3(0.,0.,1.)),0.),22.);float vignette=smoothstep(1.05,.15,length(q));vec3 base=vec3(.008,.009,.01);vec3 col=base+vec3(.055,.05,.04)*diffuse+vec3(.34,.27,.13)*spec*.23;col+=vec3(.035,.03,.022)*h*vignette;gl_FragColor=vec4(col*vignette,1.);}`);
-    const program=gl.createProgram(); gl.attachShader(program,vertex); gl.attachShader(program,fragment); gl.linkProgram(program); gl.useProgram(program);
-    const buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-    const position=gl.getAttribLocation(program,"p"); gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-    const time=gl.getUniformLocation(program,"t"), resolution=gl.getUniformLocation(program,"r"); let frame=0,started=performance.now();
-    const resize=()=>{const d=Math.min(devicePixelRatio||1,1.5),w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}gl.uniform2f(resolution,w,h);};
-    const render=now=>{resize();gl.uniform1f(time,(now-started)/1000);gl.drawArrays(gl.TRIANGLES,0,6);frame=requestAnimationFrame(render);};
-    const visibility=()=>{cancelAnimationFrame(frame);if(!document.hidden){started=performance.now();frame=requestAnimationFrame(render);}};
-    addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",visibility);frame=requestAnimationFrame(render);canvas.classList.add("is-live");
-  };
-  (window.requestIdleCallback || ((fn)=>setTimeout(fn,120)))(start);
+const canvas=document.querySelector("#satinCanvas"),hero=document.querySelector(".hero-v2"),reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+if(canvas&&hero&&!reduceMotion.matches){
+  const start=()=>{
+    const gl=canvas.getContext("webgl",{alpha:false,antialias:false,powerPreference:"low-power"});if(!gl)return;
+    const mobile=matchMedia("(max-width: 700px)").matches,cols=mobile?44:80,rows=mobile?30:50,verts=[];
+    for(let y=0;y<rows-1;y++)for(let x=0;x<cols-1;x++){const x0=x/(cols-1)*2-1,x1=(x+1)/(cols-1)*2-1,y0=y/(rows-1)*2-1,y1=(y+1)/(rows-1)*2-1;verts.push(x0,y0,x1,y0,x0,y1,x0,y1,x1,y0,x1,y1)}
+    const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
+    const vs=shader(gl.VERTEX_SHADER,`precision highp float;attribute vec2 p;uniform float t;uniform vec2 r;varying vec3 n;varying vec2 uv;varying float h;float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}float height(vec2 q){float slow=t*.045;float a=sin(dot(q,vec2(2.15,.72))+slow+noise(q*1.2+slow*.08)*2.2);float b=sin(dot(q,vec2(-1.05,3.7))-slow*.73+noise(q*2.1-slow*.05)*1.5);float c=sin(dot(q,vec2(4.3,-1.4))+slow*.41);return a*.105+b*.052+c*.025+(noise(q*2.5+vec2(slow*.03,-slow*.02))-.5)*.055;}void main(){float aspect=r.x/r.y;vec2 q=vec2(p.x*aspect,p.y);float e=.012;h=height(q);float hx=height(q+vec2(e,0.))-height(q-vec2(e,0.));float hy=height(q+vec2(0.,e))-height(q-vec2(0.,e));n=normalize(vec3(-hx/e*.42,-hy/e*.42,1.));uv=p*.5+.5;float perspective=1.-h*.12;gl_Position=vec4(p.x/perspective,p.y/perspective,h*.18,1.);}`);
+    const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;varying vec3 n;varying vec2 uv;varying float h;uniform sampler2D cloth;uniform float hasTexture;void main(){vec3 normal=normalize(n),view=vec3(0,0,1),key=normalize(vec3(-.48,.52,.72)),fill=normalize(vec3(.65,-.2,.7));float d=max(dot(normal,key),0.)*.34+max(dot(normal,fill),0.)*.08;float s=pow(max(dot(reflect(-key,normal),view),0.),18.)*.36;float slope=1.-max(normal.z,0.);float sheen=smoothstep(.02,.34,slope)*.11;vec2 warped=uv+normal.xy*.018+h*.007;vec3 photo=texture2D(cloth,warped).rgb;float edge=smoothstep(1.18,.12,length((uv-.5)*vec2(1.25,1.)));vec3 procedural=vec3(.006,.007,.008)+vec3(.08,.075,.067)*d+vec3(.34,.27,.16)*s+vec3(.12,.115,.105)*sheen;vec3 col=mix(procedural,photo*(.78+d*.48)+vec3(.27,.22,.13)*s,hasTexture);gl_FragColor=vec4(col*(.62+.38*edge),1.);}`);
+    const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))return;gl.useProgram(program);
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);const pos=gl.getAttribLocation(program,"p");gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+    const time=gl.getUniformLocation(program,"t"),res=gl.getUniformLocation(program,"r"),hasTexture=gl.getUniformLocation(program,"hasTexture");let raf=0,startTime=performance.now(),visible=true;gl.uniform1f(hasTexture,0);const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);const image=new Image();image.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.uniform1f(hasTexture,1)};image.src="/satin-texture.png";
+    const resize=()=>{const d=Math.min(devicePixelRatio||1,mobile?1:1.5),w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}gl.uniform2f(res,w,h)};
+    const draw=now=>{if(!visible||document.hidden)return;resize();gl.uniform1f(time,(now-startTime)/1000);gl.drawArrays(gl.TRIANGLES,0,verts.length/2);raf=requestAnimationFrame(draw)};
+    const sync=()=>{cancelAnimationFrame(raf);if(visible&&!document.hidden)raf=requestAnimationFrame(draw)};
+    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()},{threshold:.02}).observe(hero);document.addEventListener("visibilitychange",sync);addEventListener("resize",resize,{passive:true});canvas.classList.add("is-live");raf=requestAnimationFrame(draw);
+  };(window.requestIdleCallback||((fn)=>setTimeout(fn,100)))(start);
 }
