@@ -1,28 +1,29 @@
-# Al Hayat Islamic Caps
+# Al Hayat Islamic Caps v1.1
 
-One-page ecommerce storefront for Al Hayat Islamic Caps, built for Vercel.
+Premium one-page ecommerce storefront for Karachi customers, with a persistent bag, product details, validated checkout, Easypaisa instructions and structured WhatsApp ordering.
 
-## Features
+## Editable store data
 
-- Five cap designs at Rs. 1,100 each
-- Persistent shopping cart with quantity controls
-- Rs. 200 Karachi delivery; first order gets free delivery
-- Customer and delivery detail collection
-- Easypaisa payment instructions
-- Complete WhatsApp order and query flows
-- Responsive mobile-first layout
+All customer-facing business configuration is centralized in `store-config.js`:
 
-## Local development
+- products, prices, variants, images and stock
+- WhatsApp and Easypaisa details
+- payment method enablement
+- Karachi delivery charge and first-order rule
+- material, fit, care and comfort fields
+- FAQ, policies, reviews and social URLs
+- canonical site URL
+
+Unconfirmed business facts use neutral owner-editable copy. Disabled payment methods and empty reviews/social links are not displayed.
+
+## Commands
 
 ```bash
 npm install
 npm run dev
-```
-
-## Production
-
-```bash
+npm run lint
+npm run typecheck
 npm run build
 ```
 
-Vercel detects Vite automatically. Deploy the repository with the default build command (`npm run build`) and output directory (`dist`).
+Vercel detects Vite automatically and publishes `dist`.
